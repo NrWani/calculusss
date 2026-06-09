@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simple Integration Calculator</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/mathjs/11.8.0/math.js"></script>
+    <style>
+        /* Custom styling to mimic math input layouts */
+        .math-font {
+            font-family: 'Times New Roman', Times, serif;
+            font-style: italic;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen flex flex-col items-center justify-center p-4">
+
+    <div class="bg-white p-8 rounded-2xl shadow-xl max-w-lg w-full border border-gray-100">
+        <h1 class="text-2xl font-bold text-gray-800 mb-2 text-center">Definite Integral Calculator</h1>
+        <p class="text-sm text-gray-500 text-center mb-8">Enter your bounds and function to calculate the area under the curve.</p>
+
+        <div class="flex items-center justify-center space-x-2 bg-gray-50 p-6 rounded-xl border border-gray-200 mb-6">
+            
+            <div class="flex flex-col items-center justify-between h-24 relative">
+                <input id="upperBound" type="text" value="2" 
+                    class="w-16 text-center bg-white border border-gray-300 rounded p-1 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500 transition shadow-sm"
+                    placeholder="b">
+                
+                <span class="text-6xl font-light text-gray-700 select-none math-font -my-3">∫</span>
+                
+                <input id="lowerBound" type="text" value="0" 
+                    class="w-16 text-center bg-white border border-gray-300 rounded p-1 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500 transition shadow-sm"
+                    placeholder="a">
+            </div>
+
+            <div class="flex items-center space-x-2 mt-2">
+                <div class="relative">
+                    <input id="functionInput" type="text" value="x^2" 
+                        class="w-48 p-3 bg-white border border-gray-300 rounded-lg text-lg font-mono focus:outline-none focus:ring-2 focus:ring-blue-500 transition shadow-sm text-center"
+                        placeholder="e.g., x^2 + 2*x">
+                </div>
+                <span class="text-2xl font-medium text-gray-600 math-font select-none">dx</span>
+            </div>
+
+            <span class="text-3xl text-gray-400 font-light px-2 select-none">=</span>
+
+            <div id="resultDisplay" class="text-2xl font-bold text-blue-600 bg-blue-50 px-4 py-3 rounded-lg border border-blue-200 min-w-[80px] text-center shadow-inner">
+                2.6667
+            </div>
+        </div>
+
+        <div id="errorMessage" class="text-red-500 text-sm text-center hidden mb-4 bg-red-50 p-2 rounded border border-red-200">
+            Invalid expression or bounds.
+        </div>
+
+        <div class="text-xs text-gray-400 bg-gray-50 p-4 rounded-lg border border-gray-100">
+            <span class="font-semibold text-gray-500 block mb-1">Supported Syntax Examples:</span>
+            <ul class="list-disc list-inside space-y-1">
+                <li>Powers: <code class="bg-gray-200 px-1 rounded text-gray-700">x^2</code>, <code class="bg-gray-200 px-1 rounded text-gray-700">x^3</code></li>
+                <li>Multiplication: Explicit <code class="bg-gray-200 px-1 rounded text-gray-700">2*x</code> or implicit <code class="bg-gray-200 px-1 rounded text-gray-700">2x</code></li>
+                <li>Trig / Functions: <code class="bg-gray-200 px-1 rounded text-gray-700">sin(x)</code>, <code class="bg-gray-200 px-1 rounded text-gray-700">cos(x)</code>, <code class="bg-gray-200 px-1 rounded text-gray-700">sqrt(x)</code>, <code class="bg-gray-200 px-1 rounded text-gray-700">log(x)</code></li>
+                <li>Constants: Bounds can accept <code class="bg-gray-200 px-1 rounded text-gray-700">pi</code> or <code class="bg-gray-200 px-1 rounded text-gray-700">e</code></li>
+            </ul>
+        </div>
+    </div>
+
+    <script>
+        // DOM Elements
+        const lowerInput = document.getElementById('lowerBound');
+        const upperInput = document.getElementById('upperBound');
+        const funcInput = document.getElementById('functionInput');
+        const resultDisplay = document.getElementById('resultDisplay');
+        const errorDiv = document.getElementById('errorMessage');
+
+        // Simpson's Rule Implementation for Numerical Integration
+        function integrate(f, a, b, n = 1000) {
+            // Ensure n is even for Simpson's Rule
+            if (n % 2 !== 0) n++; 
+            
+            const h = (b - a) / n;
+            let sum = f(a) + f(b);
+
+            for (let i = 1; i < n; i++) {
+                const x = a + i * h;
+                sum += i % 2 === 0 ? 2 * f(x) : 4 * f(x);
+            }
+
+            return (h / 3) * sum;
+        }
+
+        // Calculation Controller
+        function calculate() {
+            errorDiv.classList.add('hidden');
+            
+            try {
+                // Parse bounds using math.js to support math expressions like 'pi' or '2*pi'
+                const a = math.evaluate(lowerInput.value);
+                const b = math.evaluate(upperInput.value);
+                const expr = funcInput.value;
+
+                if (typeof a !== 'number' || typeof b !== 'number' || !expr.trim()) {
+                    throw new Error("Inputs must resolve to numbers");
+                }
+
+                // Compile the math expression relative to variable 'x'
+                const compiledExpr = math.compile(expr);
+                const f = (xVal) => compiledExpr.evaluate({ x: xVal });
+
+                // Run numerical integration
+                let result = integrate(f, a, b);
+
+                // Handle formatting/rounding quirks
+                if (isNaN(result) || !isFinite(result)) {
+                    throw new Error("Result is not a finite number");
+                }
+
+                // Format nicely (strip trailing zeros if it's an integer value, otherwise fix to 4 decimals)
+                if (Number.isInteger(result)) {
+                    resultDisplay.textContent = result;
+                } else {
+                    resultDisplay.textContent = parseFloat(result.toFixed(4));
+                }
+
+            } catch (error) {
+                resultDisplay.textContent = "—";
+                errorDiv.classList.remove('hidden');
+                errorDiv.textContent = "Error parsing mathematical expression.";
+            }
+        }
+
+        // Live updating listeners attached to inputs
+        [lowerInput, upperInput, funcInput].forEach(input => {
+            input.addEventListener('input', calculate);
+        });
+
+        // Run initial calculation on page load
+        calculate();
+    </script>
+</body>
+</html>
